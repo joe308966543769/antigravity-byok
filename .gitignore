@@ -1,0 +1,30 @@
+# Node dependencies
+node_modules/
+
+# TypeScript compilation output
+out/
+dist/
+
+# Compiled binaries
+bin/
+engine/engine
+engine/proxy-engine
+
+# OS metadata
+.DS_Store
+
+# Local databases and transaction files
+*.db
+*.db-shm
+*.db-wal
+engine/usage.db
+
+# GCP Service Account secrets
+vertex-sa.json
+engine/vertex-sa.json
+*-sa.json
+*key.json
+
+# Local logs and trace files
+*.log
+engine/proxy-trace.log

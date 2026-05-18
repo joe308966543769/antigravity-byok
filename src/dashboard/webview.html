@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Antigravity Proxy Dashboard</title>
+    <style>
+        body {
+            font-family: var(--vscode-font-family);
+            color: var(--vscode-editor-foreground);
+            background-color: var(--vscode-editor-background);
+            padding: 20px;
+        }
+        h1, h2, h3 {
+            color: var(--vscode-editorHoverWidget-foreground);
+        }
+        .card {
+            background: var(--vscode-editorWidget-background);
+            border: 1px solid var(--vscode-widget-border);
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+        }
+        button {
+            background-color: var(--vscode-button-background);
+            color: var(--vscode-button-foreground);
+            border: none;
+            padding: 8px 12px;
+            cursor: pointer;
+            border-radius: 2px;
+            margin-top: 10px;
+        }
+        button:hover {
+            background-color: var(--vscode-button-hoverBackground);
+        }
+        button.secondary {
+            background-color: var(--vscode-button-secondaryBackground);
+            color: var(--vscode-button-secondaryForeground);
+        }
+        button.secondary:hover {
+            background-color: var(--vscode-button-secondaryHoverBackground);
+        }
+        input, select {
+            background-color: var(--vscode-input-background);
+            color: var(--vscode-input-foreground);
+            border: 1px solid var(--vscode-input-border);
+            padding: 6px;
+            margin: 5px 0 10px 0;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 10px;
+        }
+        th, td {
+            border: 1px solid var(--vscode-widget-border);
+            padding: 8px;
+            text-align: left;
+        }
+        th {
+            background-color: var(--vscode-editorGroupHeader-tabsBackground);
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <h1>Antigravity Proxy Dashboard</h1>
+    
+    <div class="card">
+        <h2>Engine Status</h2>
+        <div id="status">Loading...</div>
+        <button type="button" onclick="restartEngine()" class="secondary">Restart Engine</button>
+        <button type="button" id="trace-toggle-btn" onclick="toggleTrace()" class="secondary" style="margin-left: 10px;">
+            Enable Tracing
+        </button>
+        <span id="trace-status" style="margin-left: 8px; font-size: 0.85em; opacity: 0.7;"></span>
+    </div>
+
+    <div class="card">
+        <h2>Usage Summary (Today)</h2>
+        <div id="usage">Loading...</div>
+    </div>
+
+    <div class="card">
+        <h2>Configuration</h2>
+        
+        <div id="config-form" style="display: none;">
+            <h3>Providers</h3>
+            
+            <div class="form-group">
+                <h4>Claude (GPTProto)</h4>
+                <label>API Key (leave empty to keep current)</label>
+                <input type="text" id="claude-key" placeholder="sk-...">
+                <label>Base URL</label>
+                <input type="text" id="claude-url" placeholder="https://gptproto.com">
+            </div>
+
+            <div class="form-group">
+                <h4>OpenAI (GPTProto)</h4>
+                <label>API Key (leave empty to keep current)</label>
+                <input type="text" id="openai-key" placeholder="sk-...">
+                <label>Base URL</label>
+                <input type="text" id="openai-url" placeholder="https://gptproto.com">
+            </div>
+
+            <div class="form-group">
+                <h4>Vertex AI (Gemini)</h4>
+                <label>API Key (Access Token) (leave empty to keep current)</label>
+                <input type="text" id="vertex-key" placeholder="ya29...">
+                <label>Base URL (Optional)</label>
+                <input type="text" id="vertex-url" placeholder="Optional">
+            </div>
+
+            <div class="form-group">
+                <h4>Vertex AI — Model Garden (OpenAI-compatible)</h4>
+                <label>GCP Project ID</label>
+                <input type="text" id="vertex-openai-project" placeholder="e.g. my-project-123456">
+                <label>Service Account Key Path (leave empty to keep current)</label>
+                <input type="text" id="vertex-openai-sa-path" placeholder="e.g. /path/to/vertex-sa.json (stored as base_url)">
+            </div>
+
+            <div class="form-group">
+                <h4>Wavespeed</h4>
+                <label>API Key (leave empty to keep current)</label>
+                <input type="text" id="wavespeed-key" placeholder="Enter Wavespeed API key...">
+                <label>Base URL</label>
+                <input type="text" id="wavespeed-url" placeholder="https://llm.wavespeed.ai">
+            </div>
+
+            <hr style="border-top: 1px solid var(--vscode-widget-border);">
+
+            <h3>Default Route</h3>
+            <div class="form-group">
+                <label>Provider</label>
+                <select id="default-provider" onchange="onDefaultProviderChange()">
+                    <option value="vertex">Vertex (Gemini)</option>
+                    <option value="vertex-openai">Vertex (Model Garden)</option>
+                    <option value="claude">Claude</option>
+                    <option value="openai">OpenAI</option>
+                    <option value="wavespeed">Wavespeed</option>
+                </select>
+                <label>Model</label>
+                <div style="display: flex; gap: 6px;">
+                    <input type="text" id="default-model" placeholder="e.g. claude-opus-4-6-thinking" list="model-suggestions-default" style="flex: 1; margin: 0;">
+                </div>
+                <datalist id="model-suggestions-default">
+                    <option value="anthropic/claude-opus-4.7">
+                    <option value="openai/gpt-5.5">
+                    <option value="bytedance-seed/seed-1.6-flash">
+                    <option value="qwen/qwen3-coder">
+                    <option value="deepseek/deepseek-chat">
+                    <option value="qwen/qwen3-coder-480b-a35b-instruct-maas">
+                    <option value="moonshotai/kimi-k2-thinking-maas">
+                </datalist>
+            </div>
+
+            <hr style="border-top: 1px solid var(--vscode-widget-border);">
+
+            <h3>Model Mappings</h3>
+            <table id="mappings-table">
+                <thead>
+                    <tr>
+                        <th>IDE Model Name</th>
+                        <th>Target Provider</th>
+                        <th>Target Model Name</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                </tbody>
+            </table>
+            
+            <div style="display: flex; gap: 10px; margin-bottom: 20px; align-items: center;">
+                <input type="text" id="new-ide-model" placeholder="IDE Model" style="margin: 0; width: 28%;">
+                <select id="new-target-provider" style="margin: 0; width: 18%;" onchange="onMappingProviderChange()">
+                    <option value="vertex">Vertex (Gemini)</option>
+                    <option value="vertex-openai">Vertex (Model Garden)</option>
+                    <option value="claude">Claude</option>
+                    <option value="openai">OpenAI</option>
+                    <option value="wavespeed">Wavespeed</option>
+                </select>
+                <div style="position: relative; width: 30%;">
+                    <input type="text" id="new-target-model" placeholder="Target Model" style="margin: 0; width: 100%; box-sizing: border-box;" list="model-suggestions-mapping">
+                    <datalist id="model-suggestions-mapping">
+                        <option value="anthropic/claude-opus-4.7">
+                        <option value="openai/gpt-5.5">
+                        <option value="bytedance-seed/seed-1.6-flash">
+                        <option value="qwen/qwen3-coder">
+                        <option value="deepseek/deepseek-chat">
+                        <option value="qwen/qwen3-coder-480b-a35b-instruct-maas">
+                        <option value="moonshotai/kimi-k2-thinking-maas">
+                    </datalist>
+                </div>
+                <button type="button" onclick="addMapping()" class="secondary" style="margin: 0;">Add Mapping</button>
+            </div>
+
+            <button type="button" onclick="saveConfig()">Save Configuration</button>
+            <button type="button" onclick="refresh()" class="secondary" style="margin-left: 10px;">Refresh Data</button>
+        </div>
+        <div id="loading-config">Loading configuration...</div>
+    </div>
+
+    <script>
+        const vscode = acquireVsCodeApi();
+        let currentConfig = null;
+
+        const WAVESPEED_MODELS = [
+            'anthropic/claude-opus-4.7',
+            'openai/gpt-5.5',
+            'bytedance-seed/seed-1.6-flash',
+            'qwen/qwen3-coder',
+            'deepseek/deepseek-chat'
+        ];
+
+        const VERTEX_OPENAI_MODELS = [
+            'qwen/qwen3-coder-480b-a35b-instruct-maas',
+            'moonshotai/kimi-k2-thinking-maas'
+        ];
+
+        function refresh() {
+            vscode.postMessage({ command: 'refresh' });
+        }
+
+        function restartEngine() {
+            if (confirm('Are you sure you want to restart the engine?')) {
+                vscode.postMessage({ command: 'restart' });
+            }
+        }
+
+        // ── Tracing ──────────────────────────────────────────────────────────
+        let traceEnabled = false;
+
+        function updateTraceUI(enabled) {
+            traceEnabled = enabled;
+            const btn = document.getElementById('trace-toggle-btn');
+            const status = document.getElementById('trace-status');
+            if (enabled) {
+                btn.textContent = 'Disable Tracing';
+                btn.style.borderColor = '#f0a500';
+                btn.style.color = '#f0a500';
+                status.textContent = '● Recording to proxy-trace.log';
+                status.style.color = '#f0a500';
+            } else {
+                btn.textContent = 'Enable Tracing';
+                btn.style.borderColor = '';
+                btn.style.color = '';
+                status.textContent = '○ Tracing off';
+                status.style.color = '';
+            }
+        }
+
+        function toggleTrace() {
+            vscode.postMessage({ command: 'setTrace', enabled: !traceEnabled });
+        }
+
+        // Rebuild a datalist with the given models array.
+        function setDatalist(datalistId, models) {
+            const dl = document.getElementById(datalistId);
+            dl.innerHTML = models.map(m => `<option value="${m}">`).join('');
+        }
+
+        // When default provider changes, update the model input placeholder and suggestions.
+        function onDefaultProviderChange() {
+            const provider = document.getElementById('default-provider').value;
+            const modelInput = document.getElementById('default-model');
+            if (provider === 'wavespeed') {
+                modelInput.placeholder = 'e.g. anthropic/claude-opus-4.7 (or type custom)';
+                setDatalist('model-suggestions-default', WAVESPEED_MODELS);
+            } else if (provider === 'vertex-openai') {
+                modelInput.placeholder = 'e.g. moonshotai/kimi-k2-thinking-maas (or type custom)';
+                setDatalist('model-suggestions-default', VERTEX_OPENAI_MODELS);
+            } else {
+                modelInput.placeholder = 'e.g. gemini-3.1-flash-lite';
+                setDatalist('model-suggestions-default', []);
+            }
+        }
+
+        // When mapping provider changes, update the model input placeholder and suggestions.
+        function onMappingProviderChange() {
+            const provider = document.getElementById('new-target-provider').value;
+            const modelInput = document.getElementById('new-target-model');
+            if (provider === 'wavespeed') {
+                modelInput.placeholder = 'e.g. anthropic/claude-opus-4.7 (or type custom)';
+                setDatalist('model-suggestions-mapping', WAVESPEED_MODELS);
+            } else if (provider === 'vertex-openai') {
+                modelInput.placeholder = 'e.g. moonshotai/kimi-k2-thinking-maas (or type custom)';
+                setDatalist('model-suggestions-mapping', VERTEX_OPENAI_MODELS);
+            } else {
+                modelInput.placeholder = 'Target Model';
+                setDatalist('model-suggestions-mapping', []);
+            }
+        }
+
+        function renderMappings() {
+            const tbody = document.querySelector('#mappings-table tbody');
+            tbody.innerHTML = '';
+            
+            if (!currentConfig || !currentConfig.mappings) return;
+            
+            for (const [ideModel, target] of Object.entries(currentConfig.mappings)) {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${ideModel}</td>
+                    <td>${target.provider}</td>
+                    <td>${target.model}</td>
+                    <td><button type="button" class="secondary" onclick="removeMapping('${ideModel}')">Delete</button></td>
+                `;
+                tbody.appendChild(tr);
+            }
+        }
+
+        function addMapping() {
+            const ideModel = document.getElementById('new-ide-model').value.trim();
+            const provider = document.getElementById('new-target-provider').value;
+            const targetModel = document.getElementById('new-target-model').value.trim();
+            
+            if (!ideModel || !targetModel) return;
+            
+            if (!currentConfig.mappings) currentConfig.mappings = {};
+            currentConfig.mappings[ideModel] = { provider, model: targetModel };
+            
+            document.getElementById('new-ide-model').value = '';
+            document.getElementById('new-target-model').value = '';
+            
+            renderMappings();
+        }
+
+        function removeMapping(ideModel) {
+            delete currentConfig.mappings[ideModel];
+            renderMappings();
+        }
+
+        function saveConfig() {
+            if (!currentConfig) return;
+
+            currentConfig.providers = currentConfig.providers || {};
+            currentConfig.providers['claude'] = {
+                api_key: document.getElementById('claude-key').value,
+                base_url: document.getElementById('claude-url').value
+            };
+            currentConfig.providers['openai'] = {
+                api_key: document.getElementById('openai-key').value,
+                base_url: document.getElementById('openai-url').value
+            };
+            currentConfig.providers['vertex'] = {
+                api_key: document.getElementById('vertex-key').value,
+                base_url: document.getElementById('vertex-url').value
+            };
+            // vertex-openai: api_key = current access token (managed by SA refresher),
+            // base_url = GCP project ID.
+            const voProject = document.getElementById('vertex-openai-project').value.trim();
+            if (voProject) {
+                currentConfig.providers['vertex-openai'] = Object.assign(
+                    {},
+                    currentConfig.providers?.['vertex-openai'] || {},
+                    { base_url: voProject }
+                );
+            }
+            currentConfig.providers['wavespeed'] = {
+                api_key: document.getElementById('wavespeed-key').value,
+                base_url: document.getElementById('wavespeed-url').value || 'https://llm.wavespeed.ai'
+            };
+
+            // Collect Default Route
+            currentConfig.default_route = {
+                provider: document.getElementById('default-provider').value,
+                model: document.getElementById('default-model').value
+            };
+
+            vscode.postMessage({ command: 'updateConfig', data: currentConfig });
+        }
+
+        window.addEventListener('message', event => {
+            const message = event.data;
+            if (message.command === 'traceUpdated') {
+                updateTraceUI(message.enabled);
+                return;
+            }
+            if (message.command === 'updateData') {
+                const { status, config, usage, traceEnabled: te } = message.data;
+                
+                // Trace toggle state (sent alongside status on refresh)
+                if (te !== undefined) updateTraceUI(te);
+
+                // Status
+                document.getElementById('status').innerHTML = `
+                    <p>Mode: <strong>${status?.mode || 'Unknown'}</strong></p>
+                    <p>Uptime: ${status?.uptime_human || 'Unknown'}</p>
+                `;
+
+                // Usage - now using the array from /api/usage?range=day
+                if (usage && usage.length > 0) {
+                    let usageHtml = '<ul>';
+                    usage.forEach(item => {
+                        const total = item.prompt_tokens + item.candidate_tokens;
+                        usageHtml += `<li>${item.provider} (${item.target_model}): ${total} tokens (${item.total_requests} requests)</li>`;
+                    });
+                    usageHtml += '</ul>';
+                    document.getElementById('usage').innerHTML = usageHtml;
+                } else {
+                    document.getElementById('usage').textContent = 'No usage data for today.';
+                }
+
+                // Config Form
+                if (config) {
+                    currentConfig = config;
+                    document.getElementById('loading-config').style.display = 'none';
+                    document.getElementById('config-form').style.display = 'block';
+                    
+                    const p = config.providers || {};
+                    document.getElementById('claude-key').value = p.claude?.api_key || '';
+                    document.getElementById('claude-url').value = p.claude?.base_url || 'https://gptproto.com';
+                    
+                    document.getElementById('openai-key').value = p.openai?.api_key || '';
+                    document.getElementById('openai-url').value = p.openai?.base_url || 'https://gptproto.com';
+                    
+                    document.getElementById('vertex-key').value = p.vertex?.api_key || '';
+                    document.getElementById('vertex-url').value = p.vertex?.base_url || '';
+
+                    document.getElementById('vertex-openai-project').value = p['vertex-openai']?.base_url || '';
+
+                    document.getElementById('wavespeed-key').value = p.wavespeed?.api_key || '';
+                    document.getElementById('wavespeed-url').value = p.wavespeed?.base_url || 'https://llm.wavespeed.ai';
+                    
+                    if (config.default_route) {
+                        document.getElementById('default-provider').value = config.default_route.provider || 'vertex';
+                        document.getElementById('default-model').value = config.default_route.model || '';
+                        onDefaultProviderChange();
+                    }
+                    
+                    renderMappings();
+                }
+            }
+        });
+    </script>
+</body>
+</html>
